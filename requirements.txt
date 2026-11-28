@@ -1,6 +1,12 @@
 flask>=3.0,<4
 werkzeug>=3.0
 numpy>=1.26
+# Ventana nativa de escritorio (no abrir el navegador del sistema): en
+# Windows pywebview usa por defecto el motor EdgeChromium (WebView2, ya
+# instalado de serie en Windows 10/11 modernos junto con Edge), via las
+# dependencias pythonnet/clr_loader que su propio paquete instala solo en
+# Windows (markers de entorno en su setup.py).
+pywebview>=5.0
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch>=2.2
 torchaudio>=2.2

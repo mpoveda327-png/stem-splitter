@@ -7,9 +7,20 @@ datas = [
     ("stem_splitter/static", "static"),
 ]
 binaries = []
-hiddenimports = ["torio", "torio.lib", "torio.io"]
+hiddenimports = [
+    "torio", "torio.lib", "torio.io",
+    # pywebview en Windows elige su backend en tiempo de ejecucion probando
+    # estos imports uno a uno (ver webview/platforms/__init__.py): sin
+    # listarlos aqui, PyInstaller no los detecta (son opcionales a nivel de
+    # codigo) y la ventana falla al crearse en el .exe aunque funcione en
+    # local sin empaquetar.
+    "webview.platforms.edgechromium",
+    "webview.platforms.winforms",
+    "webview.platforms.mshtml",
+    "clr_loader",
+]
 
-for pkg in ("torch", "torchaudio", "demucs", "einops", "julius", "openunmix", "imageio_ffmpeg", "diffq", "lameenc"):
+for pkg in ("torch", "torchaudio", "demucs", "einops", "julius", "openunmix", "imageio_ffmpeg", "diffq", "lameenc", "webview", "clr_loader"):
     try:
         d, b, h = collect_all(pkg)
         datas += d

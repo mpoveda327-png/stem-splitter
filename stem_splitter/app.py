@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import logging
 import mimetypes
+import time
+import urllib.error
+import urllib.request
 import uuid
-import webbrowser
 from pathlib import Path
-from threading import Timer
+from threading import Thread
 
 from flask import Flask, jsonify, render_template, request, send_file
 from werkzeug.exceptions import RequestEntityTooLarge
@@ -116,10 +118,46 @@ def download_zip(job_id: str):
     return send_file(job.zip_path, as_attachment=True, download_name=f"{base}_stems.zip")
 
 
-def run(host: str = "127.0.0.1", port: int = 5177, open_browser: bool = True) -> None:
-    if open_browser:
-        Timer(1.0, lambda: webbrowser.open(f"http://{host}:{port}/")).start()
-    app.run(host=host, port=port, debug=False, use_reloader=False, threaded=True)
+def _wait_for_server(url: str, timeout: float = 20.0) -> bool:
+    """Espera a que el servidor Flask (arrancado en otro hilo) ya responda,
+    para no abrir la ventana nativa contra una conexion que todavia falla."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            urllib.request.urlopen(url, timeout=1)
+            return True
+        except (urllib.error.URLError, OSError):
+            time.sleep(0.2)
+    return False
+
+
+def run(host: str = "127.0.0.1", port: int = 5177, show_window: bool = True) -> None:
+    """Arranca el servidor Flask (en un hilo) y lo muestra en una ventana
+    nativa de verdad (pywebview), no en el navegador del sistema -pedido
+    explicito del usuario tras confundir la pestana del navegador con una
+    app rota: todo el trabajo (incluido Demucs) sigue corriendo 100% dentro
+    de este mismo proceso/`.exe`, en la maquina local, la ventana nativa solo
+    cambia COMO se ve la interfaz, no donde corre el procesamiento."""
+    server_thread = Thread(
+        target=lambda: app.run(host=host, port=port, debug=False, use_reloader=False, threaded=True),
+        daemon=True,
+    )
+    server_thread.start()
+
+    url = f"http://{host}:{port}/"
+    if not _wait_for_server(url):
+        log.error("El servidor local no respondio a tiempo en %s", url)
+
+    if not show_window:
+        # Modo sin ventana (tests, servidor headless): bloquea en el hilo
+        # del servidor en vez de salir inmediatamente.
+        server_thread.join()
+        return
+
+    import webview
+
+    webview.create_window("Stem Splitter", url, width=1000, height=880, min_size=(760, 600))
+    webview.start()
 
 
 if __name__ == "__main__":
