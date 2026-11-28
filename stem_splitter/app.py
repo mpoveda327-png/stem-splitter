@@ -11,6 +11,7 @@ from flask import Flask, jsonify, render_template, request, send_file
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.utils import secure_filename
 
+from .audio_mix import mix_stems
 from .ffmpeg_setup import ensure_ffmpeg_on_path
 from .jobs import VALID_STEMS, job_manager
 from .paths import bundle_dir, uploads_dir
@@ -114,6 +115,39 @@ def download_zip(job_id: str):
         return jsonify(error="Trabajo no disponible."), 404
     base = Path(job.original_filename).stem or "stems"
     return send_file(job.zip_path, as_attachment=True, download_name=f"{base}_stems.zip")
+
+
+@app.post("/api/jobs/<job_id>/mix")
+def download_mix(job_id: str):
+    job = job_manager.get(job_id)
+    if job is None or job.status != "done":
+        return jsonify(error="Trabajo no disponible."), 404
+
+    payload = request.get_json(silent=True) or {}
+    raw_volumes = payload.get("volumes", {})
+    if not isinstance(raw_volumes, dict):
+        return jsonify(error="Formato de volúmenes inválido."), 400
+
+    volumes: dict[str, float] = {}
+    for name in job.stem_files:
+        try:
+            volumes[name] = float(raw_volumes.get(name, 1.0))
+        except (TypeError, ValueError):
+            volumes[name] = 1.0
+
+    try:
+        wav_buffer = mix_stems(job.stem_files, volumes)
+    except Exception:
+        log.exception("Could not build custom mix for job %s", job_id)
+        return jsonify(error="No se pudo generar la mezcla."), 500
+
+    base = Path(job.original_filename).stem or "mezcla"
+    return send_file(
+        wav_buffer,
+        mimetype="audio/wav",
+        as_attachment=True,
+        download_name=f"{base}_mezcla.wav",
+    )
 
 
 def run(host: str = "127.0.0.1", port: int = 5177, open_browser: bool = True) -> None:

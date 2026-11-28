@@ -12,6 +12,9 @@
   const stemList = document.getElementById("stem-list");
   const downloadZipBtn = document.getElementById("download-zip-btn");
   const deviceLabel = document.getElementById("device-label");
+  const mixerTracks = document.getElementById("mixer-tracks");
+  const previewBtn = document.getElementById("preview-btn");
+  const downloadMixBtn = document.getElementById("download-mix-btn");
 
   const MAX_BYTES = 100 * 1024 * 1024;
   const ALLOWED_EXT = [".mp3", ".wav", ".flac", ".m4a", ".ogg", ".aac"];
@@ -20,6 +23,16 @@
   let stems = 4;
   let highQuality = false;
   let pollTimer = null;
+
+  // --- Volume mixer / live preview state ---
+  let audioCtx = null;
+  const bufferCache = {}; // jobId -> { stemName -> AudioBuffer }
+  let gainNodes = {}; // stemName -> GainNode, only while playing
+  let sourceNodes = [];
+  let isPlaying = false;
+  let currentJobId = null;
+  let currentStemNames = [];
+  let mixVolumes = {}; // stemName -> 0..2
 
   fetch("/api/system")
     .then((r) => r.json())
@@ -109,6 +122,7 @@
         setStatus(job.message || job.status);
         if (job.status === "done") {
           stopPolling();
+          progressFill.style.animationPlayState = "paused";
           submitBtn.disabled = false;
           submitBtn.textContent = "Separar stems";
           showResults(jobId, job.stems);
@@ -122,6 +136,12 @@
   }
 
   function showResults(jobId, stemNames) {
+    stopPreview();
+    currentJobId = jobId;
+    currentStemNames = stemNames;
+    mixVolumes = {};
+    stemNames.forEach((name) => (mixVolumes[name] = 1));
+
     results.hidden = false;
     stemList.innerHTML = "";
     stemNames.forEach((name) => {
@@ -133,10 +153,151 @@
     downloadZipBtn.onclick = () => {
       window.location.href = `/api/jobs/${jobId}/download-zip`;
     };
+
+    buildMixer(stemNames);
   }
+
+  function buildMixer(stemNames) {
+    mixerTracks.innerHTML = "";
+    stemNames.forEach((name) => {
+      const row = document.createElement("div");
+      row.className = "mixer-track";
+      row.innerHTML = `
+        <div class="mixer-track-name">${name}</div>
+        <input type="range" min="0" max="200" value="100" data-stem="${name}">
+        <div class="mixer-track-value">100%</div>
+      `;
+      const input = row.querySelector("input");
+      const valueLabel = row.querySelector(".mixer-track-value");
+      input.addEventListener("input", () => {
+        const pct = Number(input.value);
+        mixVolumes[name] = pct / 100;
+        valueLabel.textContent = `${pct}%`;
+        if (gainNodes[name]) {
+          gainNodes[name].gain.value = mixVolumes[name];
+        }
+      });
+      mixerTracks.appendChild(row);
+    });
+  }
+
+  async function ensureAudioContext() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === "suspended") {
+      await audioCtx.resume();
+    }
+    return audioCtx;
+  }
+
+  async function loadStemBuffer(jobId, name) {
+    bufferCache[jobId] = bufferCache[jobId] || {};
+    if (bufferCache[jobId][name]) return bufferCache[jobId][name];
+    const ctx = await ensureAudioContext();
+    const res = await fetch(`/api/jobs/${jobId}/download/${encodeURIComponent(name)}`);
+    if (!res.ok) throw new Error("No se pudo cargar una de las pistas.");
+    const arrayBuffer = await res.arrayBuffer();
+    const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+    bufferCache[jobId][name] = audioBuffer;
+    return audioBuffer;
+  }
+
+  function stopPreview() {
+    sourceNodes.forEach((src) => {
+      try {
+        src.onended = null;
+        src.stop();
+      } catch (e) {
+        /* already stopped */
+      }
+    });
+    sourceNodes = [];
+    gainNodes = {};
+    isPlaying = false;
+    previewBtn.disabled = false;
+    previewBtn.textContent = "▶ Escuchar mezcla";
+  }
+
+  async function startPreview() {
+    if (!currentJobId || currentStemNames.length === 0) return;
+    previewBtn.disabled = true;
+    previewBtn.textContent = "Cargando...";
+    try {
+      const ctx = await ensureAudioContext();
+      const buffers = await Promise.all(
+        currentStemNames.map((name) => loadStemBuffer(currentJobId, name))
+      );
+      const startAt = ctx.currentTime + 0.15;
+      sourceNodes = [];
+      gainNodes = {};
+      currentStemNames.forEach((name, i) => {
+        const source = ctx.createBufferSource();
+        source.buffer = buffers[i];
+        const gain = ctx.createGain();
+        gain.gain.value = mixVolumes[name] ?? 1;
+        source.connect(gain).connect(ctx.destination);
+        source.start(startAt);
+        sourceNodes.push(source);
+        gainNodes[name] = gain;
+      });
+      isPlaying = true;
+      previewBtn.disabled = false;
+      previewBtn.textContent = "⏹ Detener";
+      sourceNodes[0].onended = () => {
+        if (isPlaying) stopPreview();
+      };
+    } catch (err) {
+      previewBtn.disabled = false;
+      previewBtn.textContent = "▶ Escuchar mezcla";
+      alert(err.message || "No se pudo previsualizar la mezcla.");
+    }
+  }
+
+  previewBtn.addEventListener("click", () => {
+    if (isPlaying) {
+      stopPreview();
+    } else {
+      startPreview();
+    }
+  });
+
+  downloadMixBtn.addEventListener("click", () => {
+    if (!currentJobId) return;
+    downloadMixBtn.disabled = true;
+    downloadMixBtn.textContent = "Generando...";
+    fetch(`/api/jobs/${currentJobId}/mix`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ volumes: mixVolumes }),
+    })
+      .then(async (r) => {
+        if (!r.ok) {
+          const data = await r.json().catch(() => ({}));
+          throw new Error(data.error || "No se pudo generar la mezcla.");
+        }
+        return r.blob();
+      })
+      .then((blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "mezcla.wav";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      })
+      .catch((err) => alert(err.message))
+      .finally(() => {
+        downloadMixBtn.disabled = false;
+        downloadMixBtn.textContent = "Descargar mezcla personalizada";
+      });
+  });
 
   submitBtn.addEventListener("click", () => {
     if (!selectedFile) return;
+    stopPreview();
     submitBtn.disabled = true;
     submitBtn.textContent = "Procesando...";
     statusPanel.hidden = false;
