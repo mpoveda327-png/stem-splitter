@@ -27,7 +27,12 @@ python -m venv .venv
 .venv\Scripts\python launcher.py
 ```
 
-Esto abre `http://127.0.0.1:5177` en el navegador. La primera vez que separes
+Esto arranca el servidor Flask en segundo plano y lo muestra en una ventana
+de escritorio nativa (vía [pywebview](https://pywebview.flowrl.com/), motor
+EdgeChromium/WebView2 en Windows) — no se abre ninguna pestaña del
+navegador del sistema. Todo el trabajo (incluida la separación con Demucs)
+sigue corriendo 100% dentro de este mismo proceso, en tu máquina. La primera
+vez que separes
 una canción, Demucs descargará el modelo correspondiente desde Hugging Face
 (requiere conexión a internet); las siguientes veces se usa el modelo en caché.
 
