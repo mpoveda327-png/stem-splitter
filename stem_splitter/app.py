@@ -1,0 +1,126 @@
+from __future__ import annotations
+
+import logging
+import mimetypes
+import uuid
+import webbrowser
+from pathlib import Path
+from threading import Timer
+
+from flask import Flask, jsonify, render_template, request, send_file
+from werkzeug.exceptions import RequestEntityTooLarge
+from werkzeug.utils import secure_filename
+
+from .ffmpeg_setup import ensure_ffmpeg_on_path
+from .jobs import VALID_STEMS, job_manager
+from .paths import bundle_dir, uploads_dir
+from .separator import get_device
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger(__name__)
+
+MAX_CONTENT_LENGTH = 100 * 1024 * 1024  # 100 MB, matches the UI copy
+ALLOWED_EXTENSIONS = {".mp3", ".wav", ".flac", ".m4a", ".ogg", ".aac"}
+
+ensure_ffmpeg_on_path()
+
+app = Flask(
+    __name__,
+    template_folder=str(bundle_dir() / "templates"),
+    static_folder=str(bundle_dir() / "static"),
+)
+app.config["MAX_CONTENT_LENGTH"] = MAX_CONTENT_LENGTH
+
+
+@app.errorhandler(RequestEntityTooLarge)
+def handle_too_large(_exc):
+    return jsonify(error="El archivo supera el límite de 100 MB."), 413
+
+
+@app.get("/")
+def index():
+    return render_template("index.html")
+
+
+@app.get("/api/system")
+def system_info():
+    return jsonify(device=get_device())
+
+
+@app.post("/api/separate")
+def create_separation_job():
+    upload = request.files.get("file")
+    if upload is None or upload.filename == "":
+        return jsonify(error="No se ha recibido ningún archivo."), 400
+
+    ext = Path(upload.filename).suffix.lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        return jsonify(error="Formato no soportado. Usa MP3, WAV, FLAC, M4A, OGG o AAC."), 400
+
+    try:
+        stems = int(request.form.get("stems", "4"))
+    except ValueError:
+        return jsonify(error="Número de stems inválido."), 400
+    if stems not in VALID_STEMS:
+        return jsonify(error="El número de stems debe ser 2, 4 o 6."), 400
+
+    high_quality = request.form.get("high_quality") == "true"
+
+    job_id = uuid.uuid4().hex
+    safe_name = secure_filename(upload.filename) or "input"
+    dest_dir = uploads_dir() / job_id
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest_path = dest_dir / f"input{ext}"
+
+    # Stream straight to disk instead of buffering the whole file in memory:
+    # this is what lets a 100 MB upload survive instead of blowing up or
+    # stalling, which was the root of the old "se para la subida" bug.
+    upload.save(dest_path)
+
+    job = job_manager.create_job(
+        original_filename=upload.filename,
+        input_path=dest_path,
+        stems=stems,
+        high_quality=high_quality,
+        job_id=job_id,
+    )
+
+    return jsonify(job.to_public_dict()), 202
+
+
+@app.get("/api/jobs/<job_id>")
+def job_status(job_id: str):
+    job = job_manager.get(job_id)
+    if job is None:
+        return jsonify(error="Trabajo no encontrado."), 404
+    return jsonify(job.to_public_dict())
+
+
+@app.get("/api/jobs/<job_id>/download/<stem_name>")
+def download_stem(job_id: str, stem_name: str):
+    job = job_manager.get(job_id)
+    if job is None or job.status != "done":
+        return jsonify(error="Trabajo no disponible."), 404
+    path = job.stem_files.get(stem_name)
+    if path is None or not path.exists():
+        return jsonify(error="Pista no encontrada."), 404
+    return send_file(path, as_attachment=True, download_name=f"{stem_name}.wav")
+
+
+@app.get("/api/jobs/<job_id>/download-zip")
+def download_zip(job_id: str):
+    job = job_manager.get(job_id)
+    if job is None or job.status != "done" or job.zip_path is None:
+        return jsonify(error="Trabajo no disponible."), 404
+    base = Path(job.original_filename).stem or "stems"
+    return send_file(job.zip_path, as_attachment=True, download_name=f"{base}_stems.zip")
+
+
+def run(host: str = "127.0.0.1", port: int = 5177, open_browser: bool = True) -> None:
+    if open_browser:
+        Timer(1.0, lambda: webbrowser.open(f"http://{host}:{port}/")).start()
+    app.run(host=host, port=port, debug=False, use_reloader=False, threaded=True)
+
+
+if __name__ == "__main__":
+    run()

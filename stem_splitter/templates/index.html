@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stem Splitter</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<main class="page">
+  <div class="badge" id="device-badge">
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+      <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+      <path d="M9 9h6v6H9z"></path>
+    </svg>
+    <span id="device-label">Usando CPU</span>
+  </div>
+
+  <h1>Extrae los <span class="gradient-text">stems</span> de cualquier canción</h1>
+  <p class="subtitle">
+    Sube una canción y obtén la voz, la batería, el bajo y el resto de instrumentos por
+    separado, con la calidad de Demucs. Se procesa en tu propio ordenador.
+  </p>
+
+  <section class="dropzone" id="dropzone">
+    <input type="file" id="file-input" accept=".mp3,.wav,.flac,.m4a,.ogg,.aac" hidden>
+    <div class="dropzone-icon">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 16V4"></path>
+        <path d="M6 10l6-6 6 6"></path>
+        <path d="M4 20h16"></path>
+      </svg>
+    </div>
+    <div class="dropzone-title" id="dropzone-title">Arrastra tu canción o haz clic para elegirla</div>
+    <div class="dropzone-sub">MP3, WAV, FLAC, M4A, OGG o AAC · máx. 100 MB</div>
+  </section>
+
+  <section class="field">
+    <div class="field-label">¿Cuántos stems quieres extraer?</div>
+    <div class="options stems-options">
+      <button type="button" class="option" data-stems="2">
+        <div class="option-title">2 stems</div>
+        <div class="option-desc">Voz vs. instrumental. La opción más rápida.</div>
+      </button>
+      <button type="button" class="option selected" data-stems="4">
+        <div class="option-title">4 stems</div>
+        <div class="option-desc">Voz, batería, bajo y otros instrumentos.</div>
+      </button>
+      <button type="button" class="option" data-stems="6">
+        <div class="option-title">6 stems</div>
+        <div class="option-desc">Como 4, + piano y guitarra. Más lento y esas dos pistas separan algo peor.</div>
+      </button>
+    </div>
+  </section>
+
+  <section class="field">
+    <button type="button" class="option quality-toggle" id="quality-toggle">
+      <div class="option-title">Alta calidad</div>
+      <div class="option-desc">Modelo htdemucs_ft (mejor separación, ~4x más lento)</div>
+    </button>
+  </section>
+
+  <button type="button" class="submit-btn" id="submit-btn" disabled>Separar stems</button>
+
+  <section class="status-panel" id="status-panel" hidden>
+    <div class="status-message" id="status-message">En cola...</div>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    <div class="results" id="results" hidden>
+      <div class="results-title">Stems listos</div>
+      <div class="stem-list" id="stem-list"></div>
+      <button type="button" class="submit-btn secondary" id="download-zip-btn">Descargar todo (.zip)</button>
+    </div>
+  </section>
+</main>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
