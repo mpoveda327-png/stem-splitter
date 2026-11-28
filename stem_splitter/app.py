@@ -190,7 +190,22 @@ def run(host: str = "127.0.0.1", port: int = 5177, show_window: bool = True) -> 
 
     import webview
 
-    webview.create_window("Stem Splitter", url, width=1000, height=880, min_size=(760, 600))
+    window = webview.create_window("Stem Splitter", url, width=1000, height=880, min_size=(760, 600))
+
+    def confirm_close() -> bool:
+        # Separating stems runs in a background thread tied to this same
+        # process; closing the window would kill it mid-job with no way to
+        # resume - exactly the kind of silent loss this app is meant to fix.
+        # Ask first instead of closing outright.
+        if not job_manager.has_active_job():
+            return True
+        return window.create_confirmation_dialog(
+            "Separación en curso",
+            "Hay una canción separándose. Si cierras ahora se perderá ese "
+            "progreso. ¿Cerrar de todas formas?",
+        )
+
+    window.events.closing += confirm_close
     webview.start()
 
 

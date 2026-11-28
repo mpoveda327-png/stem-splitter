@@ -91,6 +91,10 @@ class JobManager:
         with self._lock:
             return self._jobs.get(job_id)
 
+    def has_active_job(self) -> bool:
+        with self._lock:
+            return any(j.status in ("queued", "processing") for j in self._jobs.values())
+
     def _set(self, job_id: str, **changes) -> None:
         with self._lock:
             job = self._jobs.get(job_id)
