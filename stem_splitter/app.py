@@ -210,6 +210,11 @@ def run(host: str = "127.0.0.1", port: int = 5177, show_window: bool = True) -> 
 
     import webview
 
+    # Off by default: without this, WebView2 silently swallows every
+    # download (the stem/zip links and the mix/stem download buttons),
+    # with no error and no dialog - just nothing happening on click.
+    webview.settings["ALLOW_DOWNLOADS"] = True
+
     window = webview.create_window("Stem Splitter", url, width=1000, height=880, min_size=(760, 600))
 
     def confirm_close() -> bool:
