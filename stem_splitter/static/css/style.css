@@ -194,7 +194,7 @@ h1 {
 
 .mixer-track {
   display: grid;
-  grid-template-columns: 90px 1fr 46px;
+  grid-template-columns: 90px 1fr 46px 30px;
   align-items: center;
   gap: 12px;
 }
@@ -225,6 +225,22 @@ h1 {
   cursor: pointer;
 }
 .mixer-track-value { font-size: 12px; color: var(--text-dim); text-align: right; }
+.mixer-track-download {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+  background: #23232f;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mixer-track-download:hover { color: #fff; border-color: var(--accent-a); }
+.mixer-track-download:disabled { opacity: 0.5; cursor: default; }
 
 .mixer-actions { display: flex; gap: 10px; }
 .mixer-actions .submit-btn { margin-top: 0; }

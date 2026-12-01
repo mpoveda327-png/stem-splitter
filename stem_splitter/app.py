@@ -130,25 +130,45 @@ def download_mix(job_id: str):
     if not isinstance(raw_volumes, dict):
         return jsonify(error="Formato de volúmenes inválido."), 400
 
+    # Optional: limit the output to a subset of stems (e.g. a single one),
+    # so a stem can be downloaded on its own with its volume already applied
+    # instead of only as part of the full mix.
+    requested_stems = payload.get("stems")
+    if requested_stems is not None:
+        if not isinstance(requested_stems, list) or not all(isinstance(s, str) for s in requested_stems):
+            return jsonify(error="Formato de stems inválido."), 400
+        stem_names = [name for name in requested_stems if name in job.stem_files]
+        if not stem_names:
+            return jsonify(error="Ninguna pista válida seleccionada."), 400
+    else:
+        stem_names = list(job.stem_files)
+
     volumes: dict[str, float] = {}
-    for name in job.stem_files:
+    for name in stem_names:
         try:
             volumes[name] = float(raw_volumes.get(name, 1.0))
         except (TypeError, ValueError):
             volumes[name] = 1.0
 
+    stem_paths = {name: job.stem_files[name] for name in stem_names}
     try:
-        wav_buffer = mix_stems(job.stem_files, volumes)
+        wav_buffer = mix_stems(stem_paths, volumes)
     except Exception:
         log.exception("Could not build custom mix for job %s", job_id)
         return jsonify(error="No se pudo generar la mezcla."), 500
 
     base = Path(job.original_filename).stem or "mezcla"
+    if len(stem_names) == 1:
+        pct = round(volumes[stem_names[0]] * 100)
+        download_name = f"{base}_{stem_names[0]}_{pct}pct.wav"
+    else:
+        download_name = f"{base}_mezcla.wav"
+
     return send_file(
         wav_buffer,
         mimetype="audio/wav",
         as_attachment=True,
-        download_name=f"{base}_mezcla.wav",
+        download_name=download_name,
     )
 
 

@@ -166,9 +166,11 @@
         <div class="mixer-track-name">${name}</div>
         <input type="range" min="0" max="200" value="100" data-stem="${name}">
         <div class="mixer-track-value">100%</div>
+        <button type="button" class="mixer-track-download" title="Descargar esta pista con este volumen" data-stem="${name}">⬇</button>
       `;
       const input = row.querySelector("input");
       const valueLabel = row.querySelector(".mixer-track-value");
+      const downloadBtn = row.querySelector(".mixer-track-download");
       input.addEventListener("input", () => {
         const pct = Number(input.value);
         mixVolumes[name] = pct / 100;
@@ -177,8 +179,44 @@
           gainNodes[name].gain.value = mixVolumes[name];
         }
       });
+      downloadBtn.addEventListener("click", () => downloadSingleStem(name, downloadBtn));
       mixerTracks.appendChild(row);
     });
+  }
+
+  function downloadSingleStem(name, btn) {
+    if (!currentJobId) return;
+    const originalLabel = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "…";
+    fetch(`/api/jobs/${currentJobId}/mix`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ volumes: mixVolumes, stems: [name] }),
+    })
+      .then(async (r) => {
+        if (!r.ok) {
+          const data = await r.json().catch(() => ({}));
+          throw new Error(data.error || "No se pudo descargar esta pista.");
+        }
+        return r.blob();
+      })
+      .then((blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        const pct = Math.round((mixVolumes[name] ?? 1) * 100);
+        a.download = `${name}_${pct}pct.wav`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      })
+      .catch((err) => alert(err.message))
+      .finally(() => {
+        btn.disabled = false;
+        btn.textContent = originalLabel;
+      });
   }
 
   async function ensureAudioContext() {
