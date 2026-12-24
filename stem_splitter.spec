@@ -33,7 +33,17 @@ elif sys.platform == "darwin":
 else:
     hiddenimports += ["webview.platforms.gtk", "webview.platforms.qt"]
 
-for pkg in ("torch", "torchaudio", "demucs", "einops", "julius", "openunmix", "imageio_ffmpeg", "diffq", "lameenc", "webview", "clr_loader"):
+for pkg in (
+    "torch", "torchaudio", "demucs", "einops", "julius", "openunmix", "imageio_ffmpeg",
+    "diffq", "lameenc", "webview", "clr_loader",
+    # "voz ultra-limpia" (BS-Roformer, via audio-separator) and its own
+    # fairly large dependency tree.
+    "audio_separator", "librosa", "numba", "llvmlite", "onnxruntime", "onnx",
+    "sklearn", "torchvision", "onnx2torch", "ml_collections", "resampy",
+    "soundfile", "samplerate", "diffq_fixed",
+    # "Mejorar voz" (DeepFilterNet).
+    "df", "libdf", "loguru", "appdirs",
+):
     try:
         d, b, h = collect_all(pkg)
         datas += d

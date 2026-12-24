@@ -38,6 +38,7 @@ class Job:
     input_path: Path
     stems: int
     high_quality: bool
+    clean_vocals: bool = False
     status: str = "queued"  # queued -> processing -> done | error
     message: str = "En cola..."
     created_at: float = field(default_factory=time.time)
@@ -69,6 +70,7 @@ class JobManager:
         input_path: Path,
         stems: int,
         high_quality: bool,
+        clean_vocals: bool = False,
         job_id: Optional[str] = None,
     ) -> Job:
         if stems not in VALID_STEMS:
@@ -81,6 +83,7 @@ class JobManager:
             input_path=input_path,
             stems=stems,
             high_quality=high_quality,
+            clean_vocals=clean_vocals,
         )
         with self._lock:
             self._jobs[job_id] = job
@@ -137,6 +140,7 @@ class JobManager:
                 stems=job.stems,
                 high_quality=job.high_quality,
                 out_dir=out_dir,
+                clean_vocals=job.clean_vocals,
                 on_progress=on_progress,
             )
         except FileNotFoundError as exc:
@@ -177,6 +181,12 @@ class JobManager:
             stem_files=result.stem_paths,
             zip_path=zip_path,
         )
+
+    def add_stem_file(self, job_id: str, name: str, path: Path) -> None:
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if job is not None:
+                job.stem_files[name] = path
 
     def purge(self, job_id: str) -> None:
         job = self.get(job_id)

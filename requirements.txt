@@ -12,3 +12,17 @@ torch>=2.2
 torchaudio>=2.2
 demucs>=4.0.1
 imageio-ffmpeg>=0.5
+# Modelo de voz dedicado (BS-Roformer) para el modo "voz ultra-limpia": separa
+# mucho mejor la voz del resto de la mezcla que Demucs, al coste de una
+# segunda pasada y un modelo adicional que se descarga la primera vez que se usa.
+audio-separator>=0.49,<0.50
+# Mejora de voz estilo "Adobe Podcast Enhance Speech" (quita ruido/eco de la
+# pista de voz ya separada). `deepfilternet` en si NO va aqui: su metadata
+# exige numpy<2.0, lo que choca con el numpy>=2 que exige audio-separator y
+# haria fallar la resolucion de todo este archivo. En la practica funciona
+# bien con numpy>=2 (comprobado), asi que se instala aparte con --no-deps -
+# ver scripts/install_deepfilternet.py y el workflow de GitHub Actions.
+deepfilterlib==0.5.6
+loguru>=0.5
+appdirs<2.0,>=1.4
+win32-setctime>=1.0.0; sys_platform == "win32"

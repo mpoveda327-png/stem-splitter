@@ -4,6 +4,7 @@
   const dropzoneTitle = document.getElementById("dropzone-title");
   const stemButtons = [...document.querySelectorAll(".stems-options .option")];
   const qualityToggle = document.getElementById("quality-toggle");
+  const cleanVocalsToggle = document.getElementById("clean-vocals-toggle");
   const submitBtn = document.getElementById("submit-btn");
   const statusPanel = document.getElementById("status-panel");
   const statusMessage = document.getElementById("status-message");
@@ -22,6 +23,7 @@
   let selectedFile = null;
   let stems = 4;
   let highQuality = false;
+  let cleanVocals = false;
   let pollTimer = null;
 
   // --- Volume mixer / live preview state ---
@@ -37,7 +39,7 @@
   fetch("/api/system")
     .then((r) => r.json())
     .then((data) => {
-      deviceLabel.textContent = data.device === "cuda" ? "Usando GPU" : "Usando CPU";
+      deviceLabel.textContent = data.device === "cuda" || data.device === "mps" ? "Usando GPU" : "Usando CPU";
     })
     .catch(() => {});
 
@@ -89,6 +91,11 @@
   qualityToggle.addEventListener("click", () => {
     highQuality = !highQuality;
     qualityToggle.classList.toggle("selected", highQuality);
+  });
+
+  cleanVocalsToggle.addEventListener("click", () => {
+    cleanVocals = !cleanVocals;
+    cleanVocalsToggle.classList.toggle("selected", cleanVocals);
   });
 
   function setStatus(message, isError) {
@@ -180,8 +187,52 @@
         }
       });
       downloadBtn.addEventListener("click", () => downloadSingleStem(name, downloadBtn));
+
+      if (name === "vocals") {
+        const enhanceBtn = document.createElement("button");
+        enhanceBtn.type = "button";
+        enhanceBtn.className = "mixer-track-enhance";
+        enhanceBtn.title = "Mejorar voz con IA (reduce ruido/respiraciones, como Adobe Podcast)";
+        enhanceBtn.textContent = "✨ Mejorar voz";
+        enhanceBtn.addEventListener("click", () => enhanceVocals(enhanceBtn));
+        row.appendChild(enhanceBtn);
+      }
+
       mixerTracks.appendChild(row);
     });
+  }
+
+  function enhanceVocals(btn) {
+    if (!currentJobId) return;
+    btn.disabled = true;
+    const originalLabel = btn.textContent;
+    btn.textContent = "Mejorando voz (puede tardar)...";
+    fetch(`/api/jobs/${currentJobId}/enhance-vocals`, { method: "POST" })
+      .then(async (r) => {
+        if (!r.ok) {
+          const data = await r.json().catch(() => ({}));
+          throw new Error(data.error || "No se pudo mejorar la voz.");
+        }
+        return r.json();
+      })
+      .then((data) => {
+        const name = data.stem;
+        if (!currentStemNames.includes(name)) {
+          currentStemNames = [...currentStemNames, name];
+          mixVolumes[name] = 1;
+          buildMixer(currentStemNames);
+          const row = document.createElement("div");
+          row.className = "stem-row";
+          row.innerHTML = `<span>${name}</span><a href="/api/jobs/${currentJobId}/download/${encodeURIComponent(name)}">Descargar</a>`;
+          stemList.appendChild(row);
+        }
+        btn.textContent = "✓ Voz mejorada";
+      })
+      .catch((err) => {
+        alert(err.message);
+        btn.textContent = originalLabel;
+        btn.disabled = false;
+      });
   }
 
   function downloadSingleStem(name, btn) {
@@ -347,6 +398,7 @@
     formData.append("file", selectedFile);
     formData.append("stems", String(stems));
     formData.append("high_quality", String(highQuality));
+    formData.append("clean_vocals", String(cleanVocals));
 
     fetch("/api/separate", { method: "POST", body: formData })
       .then(async (r) => {

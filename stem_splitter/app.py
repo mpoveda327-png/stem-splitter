@@ -16,8 +16,9 @@ from werkzeug.utils import secure_filename
 from .audio_mix import mix_stems
 from .ffmpeg_setup import ensure_ffmpeg_on_path
 from .jobs import VALID_STEMS, job_manager
-from .paths import bundle_dir, uploads_dir
+from .paths import bundle_dir, jobs_dir, uploads_dir
 from .separator import get_device
+from .voice_enhance import enhance_voice
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger(__name__)
@@ -68,6 +69,7 @@ def create_separation_job():
         return jsonify(error="El número de stems debe ser 2, 4 o 6."), 400
 
     high_quality = request.form.get("high_quality") == "true"
+    clean_vocals = request.form.get("clean_vocals") == "true"
 
     job_id = uuid.uuid4().hex
     safe_name = secure_filename(upload.filename) or "input"
@@ -85,6 +87,7 @@ def create_separation_job():
         input_path=dest_path,
         stems=stems,
         high_quality=high_quality,
+        clean_vocals=clean_vocals,
         job_id=job_id,
     )
 
@@ -170,6 +173,26 @@ def download_mix(job_id: str):
         as_attachment=True,
         download_name=download_name,
     )
+
+
+@app.post("/api/jobs/<job_id>/enhance-vocals")
+def enhance_vocals(job_id: str):
+    job = job_manager.get(job_id)
+    if job is None or job.status != "done":
+        return jsonify(error="Trabajo no disponible."), 404
+    vocals_path = job.stem_files.get("vocals")
+    if vocals_path is None or not vocals_path.exists():
+        return jsonify(error="Este trabajo no tiene pista de voz."), 404
+
+    out_path = jobs_dir() / job_id / "vocals_enhanced.wav"
+    try:
+        enhance_voice(vocals_path, out_path)
+    except Exception:
+        log.exception("Could not enhance vocals for job %s", job_id)
+        return jsonify(error="No se pudo mejorar la voz."), 500
+
+    job_manager.add_stem_file(job_id, "vocals_enhanced", out_path)
+    return jsonify(stem="vocals_enhanced")
 
 
 def _wait_for_server(url: str, timeout: float = 20.0) -> bool:

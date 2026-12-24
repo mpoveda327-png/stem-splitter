@@ -25,6 +25,13 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt -r requirements-dev.txt
+          # deepfilternet's own metadata pins numpy<2.0, which conflicts with
+          # audio-separator's numpy>=2 (both already installed above) and
+          # would make a normal `pip install deepfilternet` fail/downgrade
+          # numpy. It works fine with numpy>=2 in practice, so install it
+          # with --no-deps (its real deps - deepfilterlib, loguru, appdirs -
+          # are already in requirements.txt).
+          pip install --no-deps deepfilternet==0.5.6
 
       - name: Build exe with PyInstaller
         run: pyinstaller stem_splitter.spec
@@ -61,6 +68,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt -r requirements-dev.txt
+          # See the matching step in the windows job: avoids the
+          # deepfilternet/audio-separator numpy pin conflict.
+          pip install --no-deps deepfilternet==0.5.6
 
       - name: Pre-fetch the ffmpeg binary for this platform
         run: python -c "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())"

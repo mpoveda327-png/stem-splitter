@@ -194,7 +194,7 @@ h1 {
 
 .mixer-track {
   display: grid;
-  grid-template-columns: 90px 1fr 46px 30px;
+  grid-template-columns: 90px 1fr 46px 30px auto;
   align-items: center;
   gap: 12px;
 }
@@ -241,6 +241,19 @@ h1 {
 }
 .mixer-track-download:hover { color: #fff; border-color: var(--accent-a); }
 .mixer-track-download:disabled { opacity: 0.5; cursor: default; }
+
+.mixer-track-enhance {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+  background: #23232f;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.mixer-track-enhance:hover { color: #fff; border-color: var(--accent-a); }
+.mixer-track-enhance:disabled { opacity: 0.5; cursor: default; }
 
 .mixer-actions { display: flex; gap: 10px; }
 .mixer-actions .submit-btn { margin-top: 0; }

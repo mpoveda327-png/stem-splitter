@@ -40,3 +40,12 @@ def bin_dir() -> Path:
     d = data_dir() / "bin"
     d.mkdir(parents=True, exist_ok=True)
     return d
+
+
+def models_dir() -> Path:
+    """Where extra pretrained models (BS-Roformer, resemble-enhance, ...) get
+    cached after their first download, instead of audio-separator's own
+    default of /tmp (not a real, writable path on Windows)."""
+    d = data_dir() / "models"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
