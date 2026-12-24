@@ -56,7 +56,13 @@ jobs:
     # Runs after the Windows job so both releases never race to create the
     # same GitHub Release at once; this job only adds its own asset to it.
     needs: build
-    runs-on: macos-latest
+    # macos-13 (Intel) instead of macos-latest (arm64): the arm64 runner pool
+    # has repeatedly failed to assign a machine within GitHub's queue window
+    # across several releases, cancelling the job outright. macos-13 runners
+    # have been far easier to acquire. The resulting .app still runs on
+    # Apple Silicon via Rosetta 2 (not natively), but a build that actually
+    # finishes beats a native one stuck in queue.
+    runs-on: macos-13
     steps:
       - uses: actions/checkout@v4
 
