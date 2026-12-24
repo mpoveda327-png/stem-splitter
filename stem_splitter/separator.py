@@ -3,8 +3,9 @@ quality, runs separation and writes the resulting stems to disk as WAV files.
 
 Also wraps a second, dedicated vocal model (BS-Roformer, via the
 `audio-separator` package - the same family of model UVR/Moises use) that
-isolates vocals with far less bleed-through of background music than Demucs,
-offered as the optional "voz ultra-limpia" (clean_vocals) mode.
+isolates vocals with far less bleed-through of background music than Demucs.
+This is used for the vocals stem in every mode (2/4/6 stems) - Demucs alone
+is kept only for the other, non-vocal stems in 4/6-stem mode.
 """
 from __future__ import annotations
 
@@ -177,15 +178,15 @@ def separate(
     stems: int,
     high_quality: bool,
     out_dir: Path,
-    clean_vocals: bool = False,
+    clean_vocals: bool = True,
     on_progress: Callable[[str], None] | None = None,
 ) -> SeparationResult:
     """Run Demucs on `input_path` and write each resulting stem as a .wav file
     inside `out_dir`. Returns the stem name -> file path mapping.
 
-    When `clean_vocals` is set, the vocals stem comes from a dedicated vocal
-    model (BS-Roformer) instead of Demucs, which bleeds far less background
-    music into the voice:
+    `clean_vocals` is on by default: the vocals stem comes from a dedicated
+    vocal model (BS-Roformer) instead of Demucs, which bleeds far less
+    background music into the voice:
     - stems == 2: Demucs is skipped entirely, since that model already
       produces both a clean vocals and a clean instrumental track directly.
     - stems == 4 or 6: Demucs still separates drums/bass/(guitar/piano), but

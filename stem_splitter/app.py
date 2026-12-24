@@ -79,7 +79,9 @@ def create_separation_job():
         return jsonify(error="El número de stems debe ser 2, 4 o 6."), 400
 
     high_quality = request.form.get("high_quality") == "true"
-    clean_vocals = request.form.get("clean_vocals") == "true"
+    # BS-Roformer siempre se encarga de la voz (en los 3 modos), no es opcional:
+    # separa mucho mejor que el propio Demucs y ya no bleedea música de fondo.
+    clean_vocals = True
 
     job_id = uuid.uuid4().hex
     safe_name = secure_filename(upload.filename) or "input"

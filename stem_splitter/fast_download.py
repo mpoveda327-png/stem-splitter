@@ -212,6 +212,8 @@ def _patch_audio_separator() -> None:
 
 
 def _patch_deepfilternet() -> None:
+    from . import _df_compat  # noqa: F401 - import side effect, must run before `import df`
+
     from df import utils as df_utils
     from df import enhance as df_enhance
 

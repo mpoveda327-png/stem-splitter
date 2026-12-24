@@ -4,7 +4,6 @@
   const dropzoneTitle = document.getElementById("dropzone-title");
   const stemButtons = [...document.querySelectorAll(".stems-options .option")];
   const qualityToggle = document.getElementById("quality-toggle");
-  const cleanVocalsToggle = document.getElementById("clean-vocals-toggle");
   const submitBtn = document.getElementById("submit-btn");
   const statusPanel = document.getElementById("status-panel");
   const statusMessage = document.getElementById("status-message");
@@ -23,7 +22,6 @@
   let selectedFile = null;
   let stems = 4;
   let highQuality = false;
-  let cleanVocals = false;
   let pollTimer = null;
 
   // --- Volume mixer / live preview state ---
@@ -91,11 +89,6 @@
   qualityToggle.addEventListener("click", () => {
     highQuality = !highQuality;
     qualityToggle.classList.toggle("selected", highQuality);
-  });
-
-  cleanVocalsToggle.addEventListener("click", () => {
-    cleanVocals = !cleanVocals;
-    cleanVocalsToggle.classList.toggle("selected", cleanVocals);
   });
 
   function setStatus(message, isError) {
@@ -398,7 +391,6 @@
     formData.append("file", selectedFile);
     formData.append("stems", String(stems));
     formData.append("high_quality", String(highQuality));
-    formData.append("clean_vocals", String(cleanVocals));
 
     fetch("/api/separate", { method: "POST", body: formData })
       .then(async (r) => {

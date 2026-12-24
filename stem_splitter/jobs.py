@@ -38,7 +38,7 @@ class Job:
     input_path: Path
     stems: int
     high_quality: bool
-    clean_vocals: bool = False
+    clean_vocals: bool = True
     status: str = "queued"  # queued -> processing -> done | error
     message: str = "En cola..."
     created_at: float = field(default_factory=time.time)
@@ -70,7 +70,7 @@ class JobManager:
         input_path: Path,
         stems: int,
         high_quality: bool,
-        clean_vocals: bool = False,
+        clean_vocals: bool = True,
         job_id: Optional[str] = None,
     ) -> Job:
         if stems not in VALID_STEMS:
