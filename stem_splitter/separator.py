@@ -94,6 +94,9 @@ def _get_clean_vocal_separator():
     if _clean_vocal_separator is None:
         from audio_separator.separator import Separator as UvrSeparator
 
+        from .fast_download import patch_slow_downloaders
+
+        patch_slow_downloaders()
         log.info("Loading clean-vocals model (BS-Roformer) on %s", get_device())
         sep = UvrSeparator(
             log_level=logging.WARNING,

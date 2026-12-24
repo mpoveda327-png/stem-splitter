@@ -24,6 +24,9 @@ def _get_model():
         import torch
         from df.enhance import init_df
 
+        from .fast_download import patch_slow_downloaders
+
+        patch_slow_downloaders()
         log.info("Loading DeepFilterNet (voice enhance) on %s", get_device())
         model, df_state, _suffix = init_df(log_file=None)
         try:

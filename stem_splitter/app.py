@@ -2,12 +2,22 @@ from __future__ import annotations
 
 import logging
 import mimetypes
+import os
 import time
 import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
 from threading import Thread
+
+# Demucs' model checkpoints come from Hugging Face. huggingface_hub already
+# downloads them via its Xet-based transfer (multi-connection, Rust-based,
+# faster and more resilient than a single plain HTTP stream on a slow or
+# unstable connection) - this just asks it to favor throughput over resource
+# usage. Must be set before any huggingface_hub download happens, so as early
+# as possible. (The older `HF_HUB_ENABLE_HF_TRANSFER` var is deprecated in
+# current huggingface_hub versions - Xet replaced it.)
+os.environ.setdefault("HF_XET_HIGH_PERFORMANCE", "1")
 
 from flask import Flask, jsonify, render_template, request, send_file
 from werkzeug.exceptions import RequestEntityTooLarge
