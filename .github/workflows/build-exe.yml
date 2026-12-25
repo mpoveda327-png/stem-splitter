@@ -53,15 +53,21 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   build-macos:
-    # Runs after the Windows job so both releases never race to create the
-    # same GitHub Release at once; this job only adds its own asset to it.
-    needs: build
+    # No `needs: build` on purpose: the macOS hosted-runner pool is the
+    # actual bottleneck (queues of 1h+ seen repeatedly), so this job must
+    # start queuing for a runner immediately, in parallel with Windows,
+    # instead of wasting Windows' ~9 build minutes before even entering
+    # the macOS queue. softprops/action-gh-release creates the release on
+    # first use and just appends files on later calls, so there's no real
+    # race even if both jobs happen to finish close together - and in
+    # practice Windows always finishes first by a wide margin anyway.
+    #
     # macos-13 (Intel) instead of macos-latest (arm64): the arm64 runner pool
     # has repeatedly failed to assign a machine within GitHub's queue window
     # across several releases, cancelling the job outright. macos-13 runners
-    # have been far easier to acquire. The resulting .app still runs on
-    # Apple Silicon via Rosetta 2 (not natively), but a build that actually
-    # finishes beats a native one stuck in queue.
+    # have been easier to acquire in the past. The resulting .app still runs
+    # on Apple Silicon via Rosetta 2 (not natively), but a build that
+    # actually finishes beats a native one stuck in queue.
     runs-on: macos-13
     steps:
       - uses: actions/checkout@v4
