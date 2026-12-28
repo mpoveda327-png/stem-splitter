@@ -62,13 +62,14 @@ jobs:
     # race even if both jobs happen to finish close together - and in
     # practice Windows always finishes first by a wide margin anyway.
     #
-    # macos-13 (Intel) instead of macos-latest (arm64): the arm64 runner pool
-    # has repeatedly failed to assign a machine within GitHub's queue window
-    # across several releases, cancelling the job outright. macos-13 runners
-    # have been easier to acquire in the past. The resulting .app still runs
-    # on Apple Silicon via Rosetta 2 (not natively), but a build that
-    # actually finishes beats a native one stuck in queue.
-    runs-on: macos-13
+    # Runner image history for this job: macos-latest (arm64) got stuck in
+    # queue and was cancelled by GitHub after ~15min; macos-13 (Intel) then
+    # got stuck TWICE in a row, each time auto-cancelled by GitHub only
+    # after a full 24h with no runner ever assigned (confirmed via the API -
+    # status stayed "queued", runner_id 0, the whole time; no workflow or
+    # build error, GitHub simply never had a free machine). Trying macos-14
+    # now on the chance its pool is less saturated than the other two.
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
 
