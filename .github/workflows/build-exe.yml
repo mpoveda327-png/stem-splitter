@@ -63,14 +63,14 @@ jobs:
     # practice Windows always finishes first by a wide margin anyway.
     #
     # Runner image history for this job: macos-latest (arm64) got stuck in
-    # queue and was cancelled by GitHub after ~15min; macos-13 (Intel) then
-    # got stuck TWICE in a row, each time auto-cancelled by GitHub only
-    # after a full 24h with no runner ever assigned (confirmed via the API -
-    # status stayed "queued", runner_id 0, the whole time; no workflow or
-    # build error, GitHub simply never had a free machine). macos-14 is not
-    # a supported hosted-runner label at all ("configuration not
-    # supported", fails instantly) - not an option. Trying macos-15 now.
-    runs-on: macos-15
+    # queue, cancelled by GitHub after ~15min; macos-13 (Intel) got stuck
+    # TWICE, each time cancelled only after a full 24h with no runner ever
+    # assigned; macos-14 is not a supported hosted label at all (fails
+    # instantly); macos-15 got stuck too, cancelled after ~15min. None of
+    # this is a workflow/build bug - it's GitHub's shared macOS fleet not
+    # having a free machine. Back on macos-13: it's the one that has
+    # actually succeeded before (v1.4.0/v1.4.1) and waited the longest.
+    runs-on: macos-13
     steps:
       - uses: actions/checkout@v4
 
