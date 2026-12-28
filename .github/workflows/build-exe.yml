@@ -67,9 +67,10 @@ jobs:
     # got stuck TWICE in a row, each time auto-cancelled by GitHub only
     # after a full 24h with no runner ever assigned (confirmed via the API -
     # status stayed "queued", runner_id 0, the whole time; no workflow or
-    # build error, GitHub simply never had a free machine). Trying macos-14
-    # now on the chance its pool is less saturated than the other two.
-    runs-on: macos-14
+    # build error, GitHub simply never had a free machine). macos-14 is not
+    # a supported hosted-runner label at all ("configuration not
+    # supported", fails instantly) - not an option. Trying macos-15 now.
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
