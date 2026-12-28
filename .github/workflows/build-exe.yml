@@ -62,15 +62,17 @@ jobs:
     # race even if both jobs happen to finish close together - and in
     # practice Windows always finishes first by a wide margin anyway.
     #
-    # Runner image history for this job: macos-latest (arm64) got stuck in
-    # queue, cancelled by GitHub after ~15min; macos-13 (Intel) got stuck
-    # TWICE, each time cancelled only after a full 24h with no runner ever
-    # assigned; macos-14 is not a supported hosted label at all (fails
-    # instantly); macos-15 got stuck too, cancelled after ~15min. None of
-    # this is a workflow/build bug - it's GitHub's shared macOS fleet not
-    # having a free machine. Back on macos-13: it's the one that has
-    # actually succeeded before (v1.4.0/v1.4.1) and waited the longest.
-    runs-on: macos-13
+    # ROOT CAUSE found after several failed runner labels: macos-13 was
+    # fully retired by GitHub in December 2025 - it was never a capacity
+    # problem, that image simply doesn't exist in the fleet anymore, so the
+    # job queues forever with runner_id 0 and is eventually auto-cancelled
+    # (after anywhere from 15min to 24h, inconsistently - that's why it
+    # looked like contention rather than a dead label). macos-14 is retired
+    # too (fails instantly, which is GitHub's harder rejection for that
+    # one). macos-15-intel is the current, GitHub-documented x86_64
+    # replacement for the old macos-13 - still produces an Intel .app that
+    # runs on Apple Silicon via Rosetta 2, same as macos-13 did.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
 
