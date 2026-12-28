@@ -62,17 +62,18 @@ jobs:
     # race even if both jobs happen to finish close together - and in
     # practice Windows always finishes first by a wide margin anyway.
     #
-    # ROOT CAUSE found after several failed runner labels: macos-13 was
-    # fully retired by GitHub in December 2025 - it was never a capacity
-    # problem, that image simply doesn't exist in the fleet anymore, so the
-    # job queues forever with runner_id 0 and is eventually auto-cancelled
-    # (after anywhere from 15min to 24h, inconsistently - that's why it
-    # looked like contention rather than a dead label). macos-14 is retired
-    # too (fails instantly, which is GitHub's harder rejection for that
-    # one). macos-15-intel is the current, GitHub-documented x86_64
-    # replacement for the old macos-13 - still produces an Intel .app that
-    # runs on Apple Silicon via Rosetta 2, same as macos-13 did.
-    runs-on: macos-15-intel
+    # Runner history: macos-13 was retired by GitHub in Dec 2025 (hence the
+    # endless queue/cancel loop on every earlier attempt - never actually a
+    # capacity issue); macos-14 is retired too (instant hard rejection).
+    # macos-15-intel finally got a real runner, but pip's dependency
+    # resolution then failed for real: audio-separator>=0.49 requires
+    # torch<3,>=2.3 on every platform EXCEPT darwin+arm64 - and PyTorch
+    # stopped publishing torch>=2.3 wheels for macOS x86_64 entirely, so
+    # there is no installable combination on Intel macOS anymore. arm64
+    # (Apple Silicon) is therefore the only macOS architecture that can
+    # still build this project - which also happens to be the one that
+    # benefits from this app's MPS/GPU acceleration support.
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
